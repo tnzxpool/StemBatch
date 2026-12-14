@@ -1,0 +1,13 @@
+/target/
+/.tools/
+/.runtime/
+/collections/
+/work/
+*.log
+*.onnx
+*.safetensors
+*.ckpt
+*.pth
+*.mp3
+*.wav
+.env*
