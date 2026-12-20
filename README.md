@@ -60,8 +60,15 @@ cargo test --locked --release --test adoption
 
 The [integration tests](tests/adoption.rs) check model selection, catalog coverage and CLI errors without downloading weights. For non-Rust hosts, see the [optional command-line interface](docs/API.md#command-map).
 
-## License
+## Downloads, licenses and credits
 
-[MIT](LICENSE) for StemBatch code. Workers, model weights and audio are supplied separately. Review the [model terms](MODELS.md) before downloading or distributing weights.
+The repository contains source code and model configurations. Cargo fetches missing Rust dependencies during the build. Audio files, prebuilt separation workers and trained weights are **not included**. See [First MP3](docs/FIRST-MP3.md) for the worker, FFmpeg and ONNX Runtime setup.
+
+Before downloading weights, show the model source, size and terms. Ask the user to approve each model explicitly. The CLI installer requires `--consent` for one named profile. StemBatch checks the downloaded files against the expected sizes and SHA-256 hashes.
+
+- **StemBatch** — [MIT license](LICENSE) for the project's own code.
+- **Media adapter** — adapted from Telluride 51, © 2020–2026 FrostWire LLC. See the [original MIT notice](TELLURIDE-MIT.txt).
+- **Rust dependencies** — versions in [Cargo.lock](Cargo.lock), with [instructions for checking their licenses](MODELS.md#third-party-code).
+- **Engines and weights** — review the [model sources and usage restrictions](MODELS.md) and [worker notices](https://github.com/tnzxpool/rust-stem-separator/blob/main/THIRD_PARTY.md) before use or redistribution. The StemBatch license does not grant rights to model weights.
 
 HTNZ Lab
