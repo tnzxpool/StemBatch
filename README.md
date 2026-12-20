@@ -1,67 +1,67 @@
-![A mixer surrounded by strings, brass, keys and percussion](docs/orchestra.png)
-
 # StemBatch
 
-**Turn one recording into parts you can practise, compare and mix.** Want to learn a bass line? Listen to it on its own, then turn it down and play along. Need the backing vocals for a rehearsal? Start with the vocal track and ask for the choir.
+StemBatch is a Rust library for audio source separation. Use it to plan a batch, select a model for a particular instrument and run local workers that write MP3 stems and a JSON report. You can call it directly from your app without installing VoiceFollowing.
 
-[Try it in VoiceFollowing](https://github.com/tnzxpool/VoiceFollowing-Releases#downloads) · [Build from source](#quick-start) · [Integration guide](docs/API.md) · [Model terms](MODELS.md)
-
-StemBatch is an open-source Rust library for audio preparation. Developers can link it directly or call its command-line tool. Musicians can use it through the VoiceFollowing app. It organizes recordings, selects compatible separation models and calls local audio engines. Each resulting track is called a **stem**. The app supplies the mixer, lyrics and stage controls.
-
-![VoiceFollowing LIVE with a six-channel mixer and the lead vocal muted](docs/live.png)
-
-*Rehearsal with demo material in VoiceFollowing. The singer has muted the guide vocal and kept the band at 80%. The opening illustration shows the instrument families.*
-
-## What you can do
-
-- **Rehearse a part.** Split a mix into vocals, drums, bass, guitar, piano and everything else. Compare the same eight bars with and without your instrument in your player.
-- **Listen more closely.** Extract a snare from the drums, a saxophone from the winds or backing vocals from the vocal stem. Start with the track where you can actually hear the sound.
-- **Prepare a set.** Parse artist and title lines, resolve duplicates, plan a batch, import local media, validate the output and export a VoiceFollowing collection.
-- **Build another tool.** Use the Rust library or call the executable from a music app, a teaching tool or a local batch worker. The JSON catalog powers a source-aware instrument picker.
-
-![A stereo mix splits into six tracks. Only the vocal track goes through the choir model.](docs/choir.svg)
-
-Separation is an estimate. A quiet harmony can disappear, and cymbals can leak into the vocal track. Keep the mix, listen to the result in context and check for doubled parts before combining tracks. Specialist processing can take longer than the song.
-
-## Which instruments?
-
-| Starting point | What the engine can look for |
-| --- | --- |
-| Full mix | Four parts with SCNet. Five with the hybrid CPU profile. Six with Demucs. Each needs its own runtime and weights. |
-| Vocals | Backing vocals or choir |
-| Drums | Drum kit, percussion, kick, snare, toms, hi-hat, congas, tambourine, timpani |
-| Guitar and keys | Guitar, acoustic guitar, electric guitar, piano |
-| Strings | Bowed strings, violin, viola, cello, double bass |
-| Winds | Wind section, woodwinds, flute, oboe, clarinet, bassoon, saxophone |
-| Brass | Brass section, trumpet, trombone, tuba, French horn |
-
-The catalog matches VoiceFollowing 1.1.0 RC2 with **31 specialist profiles, two base profiles and 70 valid source–target–model combinations**. SCNet is a separate prerequisite for the four- and five-part paths. A catalog entry describes a possibility. Availability depends on installed tools, weights, memory and the recording.
+[API guide](docs/API.md) · [First MP3](docs/FIRST-MP3.md) · [Python example](examples/select_route.py) · [Model requirements](MODELS.md)
 
 ## Quick start
 
-Install [Rust](https://rustup.rs/). In the source folder run the commands below. Cargo may need a connection for dependencies. The example uses no music or model weights.
+With [Rust and Cargo](https://rustup.rs/) installed, run the following from the repository root. The example creates a workspace and asks which models can extract guitar from the residual track (`other`). It needs no audio, workers or model weights.
 
 ```sh
-cargo build --locked --release
-mkdir work
-cargo run --quiet --locked --release -- titles work set01 "Quartetto - Aurora" --model cpu6
-cargo run --quiet --locked --release -- select work other guitar
+cargo run --locked --release --example first_route -- work
 ```
 
-The first command after setup writes a plan under `work/collections/set01`. The last lists compatible ways to extract guitar from the residual track. Expect `ready: false` in an empty workspace. [Set up the audio engines and use the API](docs/API.md).
+Expected output in a fresh workspace:
 
-## Inside the module
+```text
+studio-guitar: ready=false
+cpu6: ready=false
+```
 
-![Parser, profile selection, hardware checks, consent, weight verification and separation](docs/pipeline.svg)
+Both models support the request. `ready=false` means a local prerequisite is missing. Inspect `state.reason` in the [selection result](docs/API.md#reading-a-selection) to find out which one.
 
-The parser handles local media, text lists and supported playlist inputs. The selector checks valid routes. The host chooses a model and shows its source, terms and download size. Before processing, StemBatch checks local components and memory. It verifies downloaded assets by size and SHA-256. Individual jobs can require substantially more memory than the initial check.
+## Use StemBatch in your app
 
-| Component | Responsibility |
-| --- | --- |
-| [StemBatch](src/lib.rs) | Planning, profile selection, model checks, job execution, reports and export |
-| [Rust Stem Separator](https://github.com/tnzxpool/rust-stem-separator) | Local Demucs and specialist audio workers |
-| [VoiceFollowing](https://github.com/tnzxpool/VoiceFollowing-Releases) | Library, listening comparisons, editable setlists, mixer and live lyrics |
+Clone StemBatch next to your Rust project. Add this entry to the existing `[dependencies]` section of your app's `Cargo.toml`:
 
-## What ships
+```toml
+stembatch = { path = "../StemBatch" }
+```
 
-The [MIT license](LICENSE) covers the project's own code. This source release contains no music, model weights, ready-made engines or private account services. Downloads of model assets require a separate explicit choice. Review [model sources, restrictions and third-party notices](MODELS.md) before using or distributing an engine or its weights.
+A minimal `src/main.rs`:
+
+```rust
+fn main() -> Result<(), String> {
+    let path = std::path::Path::new("work");
+    std::fs::create_dir_all(path).map_err(|e| e.to_string())?;
+    let root = path.canonicalize().map_err(|e| e.to_string())?;
+    let choices = stembatch::studio::select(&root, "other", "guitar")?;
+    println!("{choices}");
+    Ok(())
+}
+```
+
+Run `cargo run` from your app's directory. The returned JSON includes the compatible models, their download sizes and local availability. See [first_route.rs](examples/first_route.rs) for how to read individual options.
+
+## Process audio
+
+The [local MP3 example](examples/local_mp3.rs) runs a six-stem job with `cpu6`. It writes a mix plus vocals, drums, bass, guitar, piano and other. Follow the [setup guide](docs/FIRST-MP3.md) to install the worker and weights. On Windows, [configure your own worker](docs/FIRST-MP3.md#windows-build) before compiling the app that uses it.
+
+For a second pass, select a target within an existing stem, such as choir within vocals. See [supported combinations](src/studio.rs) and the [instrument chart](docs/orchestra.png).
+
+![The choir model processes the vocal stem of a six-stem mix](docs/choir.svg)
+
+## Development
+
+```sh
+cargo test --locked --release --test adoption
+```
+
+The [integration tests](tests/adoption.rs) check model selection, catalog coverage and CLI errors without downloading weights. For non-Rust hosts, see the [optional command-line interface](docs/API.md#command-map).
+
+## License
+
+[MIT](LICENSE) for StemBatch code. Workers, model weights and audio are supplied separately. Review the [model terms](MODELS.md) before downloading or distributing weights.
+
+HTNZ Lab
